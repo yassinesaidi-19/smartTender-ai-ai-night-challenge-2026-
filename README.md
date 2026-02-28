@@ -1,247 +1,467 @@
-# SimpleResumeParser
+# SmartTender AI
 
-SimpleResumeParser is a lightweight, production-ready resume parsing framework that extracts structured data from resumes in `.pdf` or `.docx` formats. The parser focuses on three primary fields: `name`, `email`, and `skills`. Extraction leverages a combination of approaches:
+**Automated Tender–CV Matching Platform** — Parse tender documents, extract candidate profiles from resumes, score alignment, and generate professional cover letters. Built for the Inetum Tunisie AI Night hackathon.
 
-- RAG / LLMs for context-aware name and skill detection
-- NER models via HuggingFace for entity recognition
-- Rules-based logic for common patterns
-- Regex for structured patterns such as emails
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.54-FF4B4B?logo=streamlit&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.120-009688?logo=fastapi&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)
+![License](https://img.shields.io/badge/License-Hackathon-yellow)
 
-The framework is built with a **pluggable architecture**, featuring abstract base classes and concrete implementations for parsers and field extractors. This design enables flexibility, easy extensibility, and thorough testing.
+---
 
-## Documentation
+## Table of Contents
 
-Check out the full [Simple Resume Parser Wiki](https://github.com/<username>/<repo>/wiki/Home) for detailed documentation.
+- [Overview](#overview)
+- [Architecture](#architecture)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Local Installation](#local-installation)
+  - [Docker](#docker)
+- [Usage](#usage)
+  - [Streamlit Dashboard](#streamlit-dashboard)
+  - [CLI Tools](#cli-tools)
+  - [REST API](#rest-api)
+- [Scoring Algorithm](#scoring-algorithm)
+- [Tender Parser](#tender-parser)
+- [Resume Parser](#resume-parser)
+- [Dashboard Pages](#dashboard-pages)
+- [Testing](#testing)
+- [Configuration](#configuration)
+- [Contributing](#contributing)
+- [Authors](#authors)
 
+---
+
+## Overview
+
+SmartTender AI automates the traditionally manual process of evaluating CVs against tender requirements. It provides three ways to interact with the system:
+
+1. **Streamlit Dashboard** — Upload a tender PDF/TXT and multiple CVs, get instant ranked results with AI-generated cover letters.
+2. **CLI Tools** — Parse tenders and resumes from the command line.
+3. **REST API** — Integrate resume parsing into existing workflows via FastAPI.
+
+Everything runs **100% offline** — no cloud API calls, no LLM dependencies at runtime.
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                   Streamlit Dashboard                    │
+│                      (app.py)                            │
+├────────────┬──────────────────┬──────────────────────────┤
+│            │                  │                          │
+│  Tender    │  Resume Parser   │    Matcher Engine        │
+│  Parser    │  Framework       │    (matcher_offline.py)  │
+│            │                  │                          │
+├────────────┼──────────────────┼──────────────────────────┤
+│ tender_    │ ResumeParser     │ score_candidate()        │
+│ parser_    │ Framework        │ ├─ score_skills (35%)    │
+│ offline.py │ ├─ FileParser    │ ├─ score_years (20%)     │
+│            │ │  ├─ PDF        │ ├─ score_certs (25%)     │
+│            │ │  └─ DOCX       │ └─ score_domain (20%)    │
+│            │ └─ Extractors    │                          │
+│            │    ├─ Name       │  Mandatory miss penalty  │
+│            │    ├─ Email      │  × 0.70 per miss         │
+│            │    └─ Skills     │                          │
+└────────────┴──────────────────┴──────────────────────────┘
+         │                              │
+         ▼                              ▼
+   requirements.json            ranked_results.json
+```
+
+---
 
 ## Features
 
-- Supports **PDF** and **Word Document** resumes
-- Extracts structured information: `name`, `email`, `skills`
-- Pluggable framework: add new parsers or extractors easily
-- Fully Dockerized for development and deployment
-- Provides a FastAPI server with Swagger UI for testing and integration
+| Feature | Description |
+|---|---|
+| **Tender Parsing** | Extracts skills, certifications, domains, languages, experience requirements, deadlines, and project titles from PDF/TXT/DOCX tenders |
+| **Resume Parsing** | Parses PDF and DOCX resumes into structured candidate profiles (name, email, skills, experience, certifications, domains) |
+| **Smart Matching** | Weighted multi-dimensional scoring with fuzzy matching (RapidFuzz) and mandatory requirement penalty |
+| **Cover Letter Generation** | Auto-generates professional first-person cover letters from candidate data — no LLM required |
+| **Compliance Matrix** | Exportable CSV showing met/missing requirements per candidate |
+| **Project Persistence** | Save and reload analysis runs from disk (`runs/` folder) |
+| **Interactive Dashboard** | 4-page Streamlit app: Dashboard, Projects, Reports, New Analysis |
+| **REST API** | FastAPI endpoint with Swagger UI for resume parsing |
+| **Docker Support** | Production-ready Dockerfile and docker-compose |
+| **Offline-First** | Zero external API calls at runtime |
 
-## System Architecture
+---
 
-![Diagram](https://github.com/user-attachments/assets/fe6351cc-584a-4a77-bcea-9acd5ca4f9f8 "Diagram")
+## Tech Stack
 
-More details about the Architecture can be found in the wiki:
-- [File Parsers](https://github.com/MattTPin/simple_resume_parser/wiki/01_File_Parsers)
-- [Field Extractors](https://github.com/MattTPin/simple_resume_parser/wiki/02_Field_Extractors)
-- [Resume Extractor](https://github.com/MattTPin/simple_resume_parser/wiki/03_Resume_Extractor)
-- [Resume Parser Framework](https://github.com/MattTPin/simple_resume_parser/wiki/04_Resume_Parser_Framework)
+| Layer | Technology |
+|---|---|
+| **Frontend** | Streamlit 1.54, custom CSS (Inter + JetBrains Mono) |
+| **Backend** | Python 3.11+, FastAPI, Uvicorn |
+| **NLP / ML** | spaCy (en_core_web_sm), HuggingFace Transformers, PyTorch |
+| **PDF Parsing** | PyMuPDF (fitz) |
+| **DOCX Parsing** | docx2txt |
+| **Fuzzy Matching** | RapidFuzz |
+| **Data** | pandas, pydantic |
+| **Testing** | pytest, pytest-mock |
+| **Containerisation** | Docker, docker-compose |
 
+---
 
-## Installation
+## Project Structure
 
-First, clone the repository to your local machine:
+```
+simple_resume_parser/
+│
+├── app.py                          # Streamlit dashboard (main entry)
+├── tender_parser_offline.py        # Tender document parser
+├── matcher_offline.py              # Candidate–tender scoring engine
+├── parse_resume_cli.py             # CLI resume parser
+├── run_server_local.py             # Local FastAPI dev server
+│
+├── api/
+│   └── server.py                   # FastAPI REST API
+│
+├── src/
+│   ├── config.py                   # Global configuration
+│   ├── models.py                   # Data models (ResumeData, DocumentChunk)
+│   ├── exceptions.py               # Custom exceptions
+│   ├── logging.py                  # Logging setup
+│   ├── conftest_helpers.py         # Shared test helpers
+│   │
+│   ├── parse_classes/
+│   │   ├── resume_parser_framework.py   # Main parsing orchestrator
+│   │   ├── field_extractor/             # Name, email, skills extractors
+│   │   ├── file_parser/                 # PDF and DOCX file parsers
+│   │   └── resume_extractor/            # Extraction coordinator
+│   │
+│   └── test_helpers/               # Mock data generators
+│
+├── tests/                          # pytest test suite
+│   ├── conftest.py
+│   ├── test_parse_classes/
+│   └── test_helpers/
+│
+├── test_documents/                 # Sample test files
+│   ├── test_pdfs/
+│   ├── test_docx/
+│   └── test_txt/
+│
+├── .streamlit/
+│   └── config.toml                 # Streamlit theme config
+│
+├── Dockerfile                      # Production container
+├── docker-compose.yml              # Container orchestration
+├── entrypoint.sh                   # Docker entrypoint
+├── requirements.txt                # Python dependencies
+├── pytest.ini                      # Test configuration
+└── README.md                       # This file
+```
 
-``` bash
-git clone <REPO_URL>
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Python 3.11+** (tested with 3.11 and 3.14)
+- **pip** (or Poetry)
+- **Git**
+
+### Local Installation
+
+```bash
+# Clone the repository
+git clone <repository-url>
 cd simple_resume_parser
+
+# Create a virtual environment (recommended)
+python -m venv .venv
+source .venv/bin/activate      # Linux/macOS
+.venv\Scripts\activate         # Windows
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Download spaCy model (included in requirements.txt, but just in case)
+python -m spacy download en_core_web_sm
 ```
 
-## Docker Setup
+### Docker
 
-This project is setup to run within docker contains if you so desire. There are two separate docker-compose configurations: A standard mode and a dev mode.
+```bash
+# Build and start
+docker-compose up --build
 
-### 1. Standard Docker Mode (for deployment or general use)
-
-Uses `docker-compose.yml` in the project root. Launch the API server:
-
-``` bash
-docker compose -f ./docker-compose.yml up --build
+# The FastAPI server will be available at http://localhost:8000
+# Swagger UI at http://localhost:8000/docs
 ```
 
-After a complete build has been completed you may launch the server again at any time by simply running...
+---
 
-``` bash
-docker compose up
+## Usage
+
+### Streamlit Dashboard
+
+```bash
+cd simple_resume_parser
+python -m streamlit run app.py --server.port 8501
 ```
 
-In standard mode this will automatically run a server with API endpoints on your localhost port 8000.
+Open **http://localhost:8501** in your browser.
 
-- **API Base URL:** [http://localhost:8000](http://localhost:8000)
-- **Swagger UI:** [http://localhost:8000/docs](http://localhost:8000/docs)
+**Workflow:**
 
-### 2. Dev Container Mode (i.e. VS Code)
+1. Navigate to **"New Analysis"** page
+2. Upload a tender document (PDF or TXT)
+3. Upload one or more CVs (PDF or DOCX)
+4. Click **"Run Analysis"**
+5. View ranked candidates on the **Dashboard** page
+6. Explore the **Compliance Matrix** and **Cover Letter** tabs
+7. Download results as CSV or TXT
 
-Intended for development and debugging and to inter. Uses `.devcontainer/docker-compose-dev.yml` (and the devcontainer config specified in `.devcontainer/devcontainer.json`) to launch the environment.
+### CLI Tools
 
-- In your IDE or terminal, start the dev container using your container management tools (for example, VS Code’s Reopen in Container, JetBrains Docker integration, or `docker compose -f .devcontainer/docker-compose-dev.yml up --build`).
+**Parse a resume:**
 
-Once the dev container is running, manually launch the server to access the API endpoints:
-```python
+```bash
+python parse_resume_cli.py path/to/resume.pdf
+python parse_resume_cli.py path/to/resume.pdf --json-out candidate.json
+```
+
+**Parse a tender:**
+
+```bash
+python tender_parser_offline.py path/to/tender.pdf
+python tender_parser_offline.py path/to/tender.pdf -o requirements.json
+```
+
+**Score candidates against a tender:**
+
+```bash
+python matcher_offline.py -r requirements.json -c candidates.json -o ranked_results.json
+```
+
+### REST API
+
+```bash
+# Start the API server
 python run_server_local.py
+# Server runs at http://0.0.0.0:8001
 ```
 
-- **API Base URL:** [http://localhost:8001](http://localhost:8001)
-- **Swagger UI:** [http://localhost:8001/docs](http://localhost:8001/docs)
-
-Alternatively, open the repo in VS Code → "Reopen in Container" to develop inside the container.
-
-### Docker Help
-NOTE: Sometimes Docker can't automatically download the Python base image. If you see an error like `failed to solve: error getting credentials - err:`, manually pull the official Python 3.11 slim image first:
+**Parse a resume via API:**
 
 ```bash
-docker pull python:3.11-slim
+curl -X POST http://localhost:8001/parse_resume \
+  -F "file=@resume.pdf"
 ```
 
+**Response:**
 
-## API Usage
-
-After launching the docker container you can access the API endpoint at `http://localhost:8000` (or `http://localhost:8001` if running the dev container). You can make curl requests or open up a user interface to interact with (SwaggerUI) by going to `http://localhost:8000/docs` which lets you directly upload resumes to a UI to perform your extractions.
-
-### /parse_resume
-
-```bash
-POST /parse_resume
-- Accepts a single file upload (`.pdf` or `.docx`)
-- Returns a JSON object containing `name`, `email`, and `skills`
-```
-
-#### Example cURL Request
-
-``` bash
-curl -X POST http://localhost:8000/parse_resume \
-    -F "file=@path/to/jane_doe_resume.pdf"
-```
-
-### Expected JSON Response
-
-``` json
+```json
 {
-    "name": "Jane Doe",
-    "email": "jane.doe@gmail.com",
-    "skills": ["Python", "Machine Learning", "LLM"]
+  "name": "Ahmed Ben Ali",
+  "skills": ["Python", "Docker", "AWS"],
+  "years_experience": 5.0,
+  "certifications": ["AWS Solutions Architect"],
+  "domain_experience": ["Banking", "Telecom"]
 }
 ```
 
-## CLI Usage
+Swagger UI available at **http://localhost:8001/docs**.
 
-You can also run SimpleResumeParser directly from the command line without Docker by using the provided CLI script parse_resume_cli.py.
+---
 
-### Dockerless Setup
+## Scoring Algorithm
 
-This tool can also be run outside of a docker container (ideally within a venv).
+The matcher uses a **weighted multi-dimensional scoring** model:
 
-1. Create a virtual environment:
+| Dimension | Weight | Description |
+|---|---|---|
+| **Skills** | 35% | Fuzzy-matched against tender skill requirements |
+| **Experience (Years)** | 20% | Partial credit for approaching required experience |
+| **Certifications** | 25% | Exact and fuzzy match against required certs |
+| **Domain Experience** | 20% | Industry domain alignment |
 
-``` bash
-python -m venv venv
-source venv/bin/activate # On Windows use: venv\Scripts\activate
+**Mandatory Requirement Penalty:** Each unmet mandatory requirement applies a **×0.70 multiplier** to the final score.
+
+**Fuzzy Matching:** Powered by RapidFuzz with a default threshold of 78% (token sort ratio), plus exact and substring fallbacks.
+
+**Output per candidate:**
+- `overall_score` (0–100)
+- `matched_requirements` (list)
+- `missing_requirements` (list)
+- `score_breakdown` (per-dimension)
+- `explanation` (human-readable summary)
+
+---
+
+## Tender Parser
+
+`tender_parser_offline.py` extracts structured requirements from raw tender documents.
+
+**Supported formats:** PDF, DOCX, TXT, Markdown
+
+**Extracted fields:**
+
+| Field | Method |
+|---|---|
+| Project title | First heading / uppercase line extraction |
+| Deadline | Date pattern matching (multiple formats) |
+| Skills | Regex against 90+ known skills dictionary |
+| Certifications | Regex against 40+ known certifications |
+| Domains | Keyword matching (Banking, Healthcare, etc.) |
+| Languages | Natural language detection (English, French, Arabic, etc.) |
+| Experience | "X years of Y" pattern extraction (EN + FR) |
+| Priority | Context-based must/nice classification |
+
+Each requirement is classified as **mandatory** or **optional** based on surrounding context words ("required", "must" vs. "preferred", "optional").
+
+---
+
+## Resume Parser
+
+`ResumeParserFramework` orchestrates the full pipeline:
+
+```
+File Upload → FileParser → DocumentChunks → FieldExtractors → ResumeData
 ```
 
-2. Install dependencies:
+**File Parsers:**
+- `PDFParser` — PyMuPDF-based text extraction
+- `WordDocumentParser` — docx2txt-based extraction
 
-``` bash
-pip install -r requirements.txt
-```
+**Field Extractors:**
+- `NameExtractor` — NLP-based name detection
+- `EmailExtractor` — Regex email extraction
+- `SkillsExtractor` — ML + dictionary-based skill identification
 
-3. Run the CLI:
+**Output model (`ResumeData`):**
+- `name`, `email`, `skills`, `years_experience`, `certifications`, `domain_experience`
+- Converts to `CandidateProfile` dict via `to_candidate_profile()`
 
-``` bash
-python parse_resume_cli.py <file_path>
-```
+---
 
-Replace <file_path> with the path to the resume file you want to parse (.pdf or .docx). The script will print the extracted name, email, and skills directly to the terminal.
+## Dashboard Pages
 
-Example:
-Note that this example uses a file included with this repo so it's great for testing!
+### 1. Dashboard (Home)
+- **Stats row:** Candidates count, requirements count, average score, top score
+- **Top 3 cards:** Gold/silver/bronze podium with score bars
+- **Deep dive:** Select any candidate to view AI assessment, matched/gaps tags, score breakdown
+- **Deliverables:** Compliance Matrix (CSV export) + Cover Letter (TXT download)
+- **Full ranking table** for 4+ candidates
 
-``` bash
-python parse_resume_cli.py test_documents/test_pdfs/classic-ms-word-resume-template.pdf
-```
+### 2. Projects
+- Lists all analysis runs (current session + saved runs from disk)
+- Filter by status (Completed, In Review, Archived) and search by name
+- Per-project stats: date, CV count, top score, status
 
-Output:
+### 3. Reports
+- Score distribution bar chart
+- Most common skill gaps
+- Score breakdown by dimension (Skills, Exp, Certs, Domain)
+- Skill coverage across all candidates
+- Full candidate summary table
 
-``` plaintext
-Resume Parsing Result:
-Name: DEVIKA PATEL
-Email: dev.patel@email.com
-Skills: Microsoft Suite, Organization, Time Management, Written/Verbal Communication, Creativity, Collaboration, Critical Thinking, Compassion
-```
+### 4. New Analysis
+- Upload tender document (PDF/TXT)
+- Upload CVs (PDF/DOCX, multiple files)
+- Configure minimum score threshold
+- Run analysis with progress tracking
+- Results auto-save to `runs/` for persistence
 
-## .env File for LLM Client IDs
-
-The `.env` file is used to securely store API keys required to query the LLM client. In order to make LLM queries simply copy the contents of `.env.template` your own `.env` file and it will be automatically loaded into the app. Note that currently only Claude querying is supported.
-
-### Example: Anthropic (Claude) API Key
-
-```dotenv
-# Anthropic LLM API Setup
-ANTHROPIC_API_KEY=<REPLACE_ME>
-```
-
-## Config.py Overview
-
-`config.py` contains default settings used across the `simple_resume_parser` project. These settings are grouped under the `ScannerDefaults` dataclass and provide configurable parameters for file parsing, resume extraction, and LLM client behavior. Below is a description of each setting:
-
-### ScannerDefaults
-
-#### FileParser Settings
-
-- **CHUNK_SIZE (int, default=500)**  
-  Determines the number of characters each parsed chunk should contain. This helps in splitting large files into manageable pieces for processing.
-
-- **MAX_FILE_SIZE_MB (float, default=5.0)**  
-  Specifies the maximum file size (in megabytes) that the parser will accept. Files exceeding this size may be rejected or trigger an error.
-
-#### ResumeExtractor Settings
-
-- **MAX_THREADS (int, default=3)**  
-  Sets the maximum number of threads the resume extraction process can use. Increasing this can speed up processing on multi-core systems, but may consume more memory.
-
-
-#### LLMClient Settings
-
-- **LLM_PROVIDER (str, default="anthropic")**  
-  Defines which LLM provider to use. Currently, only `"anthropic"` is supported.
-
-- **ANTHROPIC_MODEL_ID (str, default="claude-haiku-4-5")**  
-  Specifies the model ID to use when connecting to the Anthropic API.
-
-
-
-### Usage
-
-Import the default settings wherever needed in the project:
-
-```python
-from config import SCANNER_DEFAULTS
-# Access default chunk size
-print(SCANNER_DEFAULTS.CHUNK_SIZE)
-```
-
-More details about `config.py` and `.env` can be found in the wiki: [Config Documentation](https://github.com/MattTPin/simple_resume_parser/wiki/C01_config)
- 
+---
 
 ## Testing
 
-The project uses **pytest**:
+```bash
+# Run the full test suite
+pytest
 
-``` bash
-pytest tests/
+# Run with verbose output
+pytest -v
+
+# Run a specific test file
+pytest tests/test_parse_classes/field_extractors/test_skills_extractor.py
+
+# Run tests matching a pattern
+pytest -k "test_email"
 ```
 
-- Tests cover parser functionality, field extractors, and edge cases
-- LLM-related tests skip automatically if API keys are not set
-- Files in `tests/` are laid out to mirror the functionality in `src`.
+**Test configuration** (from `pytest.ini`):
+- Test path: `tests/`
+- Python path: `.` (project root)
+- Options: `-v --tb=short`
+- Suppresses `DeprecationWarning`
 
-More details about testing can be found in the wiki: [Testing Documentation](https://github.com/MattTPin/simple_resume_parser/wiki/D01_testing)
+---
 
+## Configuration
 
-## Installing ML Models
+### Streamlit Theme (`.streamlit/config.toml`)
 
-### Hugging Face / Transformers
+```toml
+[theme]
+base = "light"
+primaryColor = "#4f46e5"
+backgroundColor = "#f7f8fc"
+secondaryBackgroundColor = "#f0f1f5"
+textColor = "#111827"
+font = "sans serif"
 
-- Hugging Face will automatically install models to your environment the first time they are run. They are not included in the docker image to improve build speed.
+[server]
+headless = true
+```
 
-### Spacy
+### Environment Variables
 
-- `thinc==8.1.12` (required by `transformers==4.57.1` for Hugging Face) forces the use of `numpy<2`, so this project uses `numpy==1.26.4`.
-- Consequently, `spacy==3.6.1` is used: the latest version compatible with `numpy<2`. This version **cannot automatically download models at runtime**.
-- As such, any Spacy models must be **explicitly listed in `requirements.txt`** with versions compatible with 3.6.x.
-- These models are installed into the virtual environment during setup, ensuring the pipeline runs without runtime downloads.
-- Omitting compatible models will cause runtime errors when Spacy tries to load them.
+| Variable | Default | Description |
+|---|---|---|
+| `API_AUTO_START` | `true` | Auto-start FastAPI in Docker |
+| `OMP_NUM_THREADS` | `1` | OpenMP thread limit |
+| `MKL_NUM_THREADS` | `1` | MKL thread limit |
+| `HF_HOME` | `/app/cache` | HuggingFace model cache (Docker) |
+
+### Key Dependencies
+
+| Package | Version | Purpose |
+|---|---|---|
+| `streamlit` | 1.54+ | Dashboard UI |
+| `fastapi` | 0.120 | REST API |
+| `uvicorn` | 0.38 | ASGI server |
+| `spacy` | 3.6.1 | NLP (named entity recognition) |
+| `transformers` | 4.57.1 | ML models |
+| `torch` | 2.2.2 | Deep learning backend |
+| `PyMuPDF` | 1.26.5 | PDF text extraction |
+| `RapidFuzz` | 3.14.1 | Fuzzy string matching |
+| `pydantic` | 2.12.3 | Data validation |
+| `pandas` | — | Data manipulation |
+
+---
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/my-feature`)
+3. Commit changes (`git commit -m "Add my feature"`)
+4. Push to the branch (`git push origin feature/my-feature`)
+5. Open a Pull Request
+
+Please ensure all tests pass before submitting:
+
+```bash
+pytest -v
+```
+
+---
+
+## Authors
+
+**SmartTender AI** — Built for the **Inetum Tunisie AI Night Hackathon**
+
+---
+
+> *SmartTender AI — Matching talent to tenders, intelligently.*
